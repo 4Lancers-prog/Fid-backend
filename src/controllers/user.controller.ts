@@ -32,3 +32,8 @@ export const reject = asyncHandler(async (req: Request, res: Response) => {
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await userService.resetUserPassword(actor(req), req.params.id, req.body.password) });
 });
+
+// Admin generates a one-time password-reset link to share with the user.
+export const createResetLink = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await userService.createPasswordResetToken(actor(req), req.params.id) });
+});

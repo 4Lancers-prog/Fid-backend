@@ -78,7 +78,7 @@ export async function requestRegistration(input: {
       email: input.email,
       mobile: input.mobile,
       passwordHash,
-      role: 'customer',
+      role: 'operator',
       isActive: false,
       approvalStatus: 'pending',
       registrationPaymentUtr: input.paymentUtr,

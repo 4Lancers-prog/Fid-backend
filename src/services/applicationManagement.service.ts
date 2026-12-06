@@ -1,11 +1,10 @@
 import { Model } from 'mongoose';
-import { CropApplication } from '../models/CropApplication';
 import { VehicleApplication } from '../models/VehicleApplication';
 import { TrailerApplication } from '../models/TrailerApplication';
 import { LoanLead } from '../models/LoanLead';
 import { AppError } from '../utils/AppError';
 import { ApplicationStatus } from '../constants/status';
-import { cropService, vehicleService, trailerService, loanService } from './applications.service';
+import { vehicleService, trailerService, loanService } from './applications.service';
 
 interface Registry {
   type: string;
@@ -19,9 +18,8 @@ interface Registry {
 }
 
 const REGISTRY: Record<string, Registry> = {
-  crop: { type: 'crop', label: 'Crop Insurance', model: CropApplication, nameField: 'farmerName', mobileField: 'mobile', service: cropService },
   vehicle: { type: 'vehicle', label: 'Vehicle Insurance', model: VehicleApplication, nameField: 'ownerName', mobileField: 'mobile', service: vehicleService },
-  trailer: { type: 'trailer', label: 'Usha Tailoring Certificate', model: TrailerApplication, nameField: 'applicantName', mobileField: 'mobile', service: trailerService },
+  trailer: { type: 'trailer', label: 'Trailer Certificate', model: TrailerApplication, nameField: 'applicantName', mobileField: 'mobile', service: trailerService },
   loan: { type: 'loan', label: 'Loan Lead', model: LoanLead, nameField: 'applicantName', mobileField: 'mobile', service: loanService },
 };
 

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import * as authService from '../services/auth.service';
+import * as userService from '../services/user.service';
 import { env } from '../config/env';
 
 const REFRESH_COOKIE = 'refreshToken';
@@ -20,6 +21,12 @@ function setRefreshCookie(res: Response, token: string): void {
 
 export const registrationQr = asyncHandler(async (_req: Request, res: Response) => {
   res.json({ success: true, data: await authService.getRegistrationQr() });
+});
+
+// Public: complete a password reset from the admin-issued link.
+export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
+  await userService.resetPasswordWithToken(req.body.token, req.body.password);
+  res.json({ success: true, data: { message: 'Your password has been reset. You can now sign in.' } });
 });
 
 export const registerRequest = asyncHandler(async (req: Request, res: Response) => {

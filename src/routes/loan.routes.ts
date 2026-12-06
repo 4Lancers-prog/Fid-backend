@@ -12,10 +12,10 @@ const router = Router();
 router.use(authenticate);
 
 // Loan leads carry sensitive PAN/Aadhaar: access is limited to loan executives and admins.
-router.post('/', authorize('admin', 'loan_executive', 'customer'), validate(createLoanSchema), c.create);
-router.get('/', authorize('admin', 'loan_executive', 'viewer', 'customer'), validate(listQuerySchema, 'query'), c.list);
-router.get('/:id', authorize('admin', 'loan_executive', 'viewer'), c.getOne);
-router.patch('/:id', authorize('admin', 'loan_executive'), validate(updateLoanSchema), c.update);
-router.patch('/:id/status', authorize('admin', 'loan_executive'), c.updateStatus);
+router.post('/', authorize('admin', 'operator'), validate(createLoanSchema), c.create);
+router.get('/', authorize('admin', 'operator'), validate(listQuerySchema, 'query'), c.list);
+router.get('/:id', authorize('admin', 'operator'), c.getOne);
+router.patch('/:id', authorize('admin', 'operator'), validate(updateLoanSchema), c.update);
+router.patch('/:id/status', authorize('admin', 'operator'), c.updateStatus);
 
 export default router;

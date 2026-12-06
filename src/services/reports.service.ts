@@ -4,14 +4,12 @@ import { DocumentFile } from '../models/DocumentFile';
 import { User } from '../models/User';
 import { Transaction } from '../models/Transaction';
 import { ManualPayment } from '../models/ManualPayment';
-import { CropApplication } from '../models/CropApplication';
 import { VehicleApplication } from '../models/VehicleApplication';
 import { TrailerApplication } from '../models/TrailerApplication';
 import { LoanLead } from '../models/LoanLead';
 import { APPLICATION_STATUSES, ApplicationStatus } from '../constants/status';
 
 const MODULES = [
-  { type: 'crop', label: 'Crop Insurance', model: CropApplication },
   { type: 'vehicle', label: 'Vehicle Insurance', model: VehicleApplication },
   { type: 'trailer', label: 'Trailer Certificate', model: TrailerApplication },
   { type: 'loan', label: 'Loan Leads', model: LoanLead },

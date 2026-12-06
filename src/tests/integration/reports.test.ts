@@ -15,16 +15,16 @@ describe('reports & analytics', () => {
     const le = await createUser('loan_executive');
     const admin = await createUser('admin');
 
-    // Seed applications: 2 crop, 1 loan.
-    const cropA = await request(app).post('/api/crop-applications').set('Authorization', op.authHeader)
-      .send({ farmerName: 'Asha', mobile: '9876543210', cropName: 'Paddy', season: 'kharif' });
-    await request(app).post('/api/crop-applications').set('Authorization', op.authHeader)
-      .send({ farmerName: 'Ravi', mobile: '9876543211', cropName: 'Ragi', season: 'rabi' });
+    // Seed applications: 2 trailer, 1 loan.
+    const trailerA = await request(app).post('/api/trailer-applications').set('Authorization', op.authHeader)
+      .send({ applicantName: 'Asha', mobile: '9876543210', certificateType: 'new_registration' });
+    await request(app).post('/api/trailer-applications').set('Authorization', op.authHeader)
+      .send({ applicantName: 'Ravi', mobile: '9876543211', certificateType: 'renewal' });
     await request(app).post('/api/loan-leads').set('Authorization', le.authHeader)
       .send({ applicantName: 'Meena', mobile: '9876543212', loanType: 'home', loanAmount: 100000 });
 
-    // Move one crop to completed.
-    await request(app).patch(`/api/applications/crop/${cropA.body.data.id}/status`).set('Authorization', admin.authHeader)
+    // Move one trailer to completed.
+    await request(app).patch(`/api/applications/trailer/${trailerA.body.data.id}/status`).set('Authorization', admin.authHeader)
       .send({ status: 'completed' });
 
     // Seed and approve a payment to exercise wallet/payment aggregation.
@@ -36,7 +36,7 @@ describe('reports & analytics', () => {
     const d = res.body.data;
 
     const byType = Object.fromEntries(d.applicationsByType.map((t: { type: string; total: number }) => [t.type, t.total]));
-    expect(byType.crop).toBe(2);
+    expect(byType.trailer).toBe(2);
     expect(byType.loan).toBe(1);
     expect(byType.vehicle).toBe(0);
 

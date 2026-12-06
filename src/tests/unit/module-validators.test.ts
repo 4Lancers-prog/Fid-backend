@@ -1,25 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { createCropSchema } from '../../validators/crop.validator';
 import { createVehicleSchema } from '../../validators/vehicle.validator';
 import { createTrailerSchema } from '../../validators/trailer.validator';
 import { createLoanSchema } from '../../validators/loan.validator';
-
-describe('crop validator', () => {
-  it('accepts valid input', () => {
-    expect(
-      createCropSchema.safeParse({ farmerName: 'Asha', mobile: '9876543210', cropName: 'Paddy', season: 'kharif' }).success,
-    ).toBe(true);
-  });
-  it('rejects an invalid season and bad mobile', () => {
-    const r = createCropSchema.safeParse({ farmerName: 'Asha', mobile: '123', cropName: 'Paddy', season: 'winter' });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      const f = r.error.issues.map((i) => i.path[0]);
-      expect(f).toContain('season');
-      expect(f).toContain('mobile');
-    }
-  });
-});
 
 describe('vehicle validator', () => {
   it('accepts valid input and coerces year', () => {

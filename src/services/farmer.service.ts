@@ -2,11 +2,11 @@ import { FilterQuery } from 'mongoose';
 import { Farmer, IFarmer } from '../models/Farmer';
 import { FarmerHistory } from '../models/FarmerHistory';
 import { AppError } from '../utils/AppError';
-import { env } from '../config/env';
-import { encrypt, blindIndex } from '../utils/crypto';
+import { encrypt, blindIndex, decrypt} from '../utils/crypto';
 import { maskAadhaar } from '../utils/mask';
 import { audit } from '../utils/audit';
 import { CreateFarmerInput, UpdateFarmerInput } from '../validators/farmer.validator';
+import { env } from '../config/env';
 
 interface Actor {
   id: string;
@@ -77,8 +77,9 @@ export async function createFarmer(input: CreateFarmerInput, actor: Actor) {
   return serializeFarmer(farmer);
 }
 
-export async function listFarmers(opts: { search?: string; page: number; limit: number }) {
+export async function listFarmers(opts: { search?: string; page: number; limit: number; restrictToUserId?: string }) {
   const filter: FilterQuery<IFarmer> = {};
+  if (opts.restrictToUserId) (filter as Record<string, unknown>).createdBy = opts.restrictToUserId;
   if (opts.search) {
     const rx = new RegExp(escapeRegex(opts.search), 'i');
     filter.$or = [{ name: rx }, { fid: rx }, { mobile: rx }, { village: rx }, { district: rx }];
@@ -90,9 +91,12 @@ export async function listFarmers(opts: { search?: string; page: number; limit: 
   return { items: docs.map(serializeFarmer), total, page: opts.page, limit: opts.limit };
 }
 
-export async function getFarmer(id: string) {
+export async function getFarmer(id: string, restrictToUserId?: string) {
   const farmer = await Farmer.findById(id);
   if (!farmer) throw AppError.notFound('Farmer profile not found.', 'FARMER_NOT_FOUND');
+  if (restrictToUserId && farmer.createdBy?.toString() !== restrictToUserId) {
+    throw AppError.notFound('Farmer profile not found.', 'FARMER_NOT_FOUND');
+  }
   return serializeFarmer(farmer);
 }
 
@@ -125,11 +129,13 @@ export async function updateFarmer(id: string, input: UpdateFarmerInput, actor: 
   return serializeFarmer(farmer);
 }
 
-export async function getFarmerHistory(id: string) {
-  const farmer = await Farmer.findById(id).select('_id');
+export async function getFarmerHistory(id: string, restrictToUserId?: string) {
+  const farmer = await Farmer.findById(id).select('_id createdBy');
   if (!farmer) throw AppError.notFound('Farmer profile not found.', 'FARMER_NOT_FOUND');
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000); // only the last 24 hours
-  const history = await FarmerHistory.find({ farmer: id, createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(100).populate('changedBy', 'name');
+  if (restrictToUserId && farmer.createdBy?.toString() !== restrictToUserId) {
+    throw AppError.notFound('Farmer profile not found.', 'FARMER_NOT_FOUND');
+  }
+  const history = await FarmerHistory.find({ farmer: id }).sort({ createdAt: -1 }).limit(100).populate('changedBy', 'name');
   return history.map((h) => ({
     id: h._id.toString(),
     action: h.action,
@@ -141,7 +147,7 @@ export async function getFarmerHistory(id: string) {
 
 interface FetchedDetails {
   name?: string;
-  gender?: string;
+  gender?: 'male' | 'female' | 'other';
   fid?: string;
   mobile?: string;
   address?: string;
@@ -151,9 +157,11 @@ interface FetchedDetails {
 }
 
 /**
- * Fetches farmer details by Aadhaar. Looks in the local database first (instant,
- * for already-registered farmers); if not found and an AUTHORIZED government API
- * is configured, fetches from it. Never scrapes the OTP/CAPTCHA portal.
+ * Fetches farmer details by Aadhaar for the assisted FRUITS/K-Kisan workflow.
+ * 1) Looks in the local database first (instant, for already-registered farmers).
+ * 2) If not found and an AUTHORIZED government API is configured (FRUITS_API_URL +
+ *    FRUITS_API_KEY), fetches the details from it so the form auto-fills.
+ * It NEVER scrapes the OTP/CAPTCHA portal (that is blocked by design and not permitted).
  */
 export async function lookupByAadhaar(aadhaar: string) {
   const hash = blindIndex(aadhaar);
@@ -178,14 +186,16 @@ async function fetchFromFruitsApi(aadhaar: string): Promise<FetchedDetails | nul
       body: JSON.stringify({ aadhaar }),
     });
     if (!res.ok) return null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data = (await res.json()) as Record<string, any>;
     // Map the authorized API's response to our fields (adjust keys to the real API's shape).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const f = (data.farmer ?? data.data ?? data) as Record<string, any>;
     if (!f || typeof f !== 'object') return null;
     const gender = (f.gender ?? '').toString().toLowerCase();
     return {
       name: f.name ?? f.farmerName,
-      gender: ['male', 'female', 'other'].includes(gender) ? gender : undefined,
+      gender: ['male', 'female', 'other'].includes(gender) ? (gender as 'male' | 'female' | 'other') : undefined,
       fid: f.fid ?? f.fidNumber ?? f.fidNo,
       mobile: f.mobile ?? f.mobileNumber,
       address: f.address,
@@ -206,4 +216,11 @@ export async function deleteFarmer(id: string) {
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Returns the decrypted full Aadhaar for a farmer (admin/operator only; used to print on the FID card). */
+export async function getFullAadhaar(id: string): Promise<string> {
+  const farmer = await Farmer.findById(id).select('+aadhaarEnc');
+  if (!farmer) throw AppError.notFound('Farmer not found.', 'FARMER_NOT_FOUND');
+  return decrypt(farmer.aadhaarEnc);
 }

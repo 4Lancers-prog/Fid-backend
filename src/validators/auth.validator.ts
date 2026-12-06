@@ -38,5 +38,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Please enter your password.'),
 });
 
+// Public password-reset completion (token comes from the admin-issued link).
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(10, 'Invalid reset link.'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .regex(/[A-Za-z]/, 'Password must contain at least one letter.')
+    .regex(/\d/, 'Password must contain at least one number.'),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -3,24 +3,39 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import { APPLICATION_STATUSES, ApplicationStatus } from '../constants/status';
 import type { CrudService } from '../services/crudFactory';
-import { getServiceSettings } from '../services/settings.service';
+import { getServiceSettings, getServiceCharge } from '../services/settings.service';
 import { notify, notifyAdmins } from '../services/notification.service';
+import * as walletService from '../services/wallet.service';
 
 /** Produces thin Express handlers bound to a CRUD service. */
 export function makeCrudController(service: CrudService, serviceType?: string) {
+  // Admins and super admins have full visibility; operators are scoped to their own records.
+  const isPrivileged = (role: string) => role === 'admin' || role === 'super_admin';
+
   const create = asyncHandler(async (req: Request, res: Response) => {
-    // Customers may only create application types an admin has enabled.
-    if (serviceType && req.user!.role === 'customer') {
+    // Operators may only create application types an admin has enabled, and are charged the admin-set fee.
+    if (serviceType && !isPrivileged(req.user!.role)) {
       const { enabledServices } = await getServiceSettings();
       if (!enabledServices[serviceType]) {
         throw AppError.forbidden('This service is not currently available for new applications.', 'SERVICE_DISABLED');
+      }
+      // Deduct the admin-configured charge from the operator's wallet (throws 402 if balance is too low).
+      const charge = await getServiceCharge(serviceType);
+      if (charge > 0) {
+        const labels: Record<string, string> = { crop: 'Crop insurance', vehicle: 'Vehicle insurance', trailer: 'Usha tailoring certificate', loan: 'Loan' };
+        await walletService.debit(req.user!.id, charge, {
+          reason: `${labels[serviceType] ?? serviceType} application fee`,
+          reference: serviceType,
+          idempotencyKey: `appfee:${serviceType}:${req.user!.id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+        });
       }
     }
     const doc = await service.create(req.body, req.user!.id);
     if (serviceType) {
       const labels: Record<string, string> = { crop: 'Crop insurance', vehicle: 'Vehicle insurance', trailer: 'Usha tailoring certificate', loan: 'Loan' };
       const label = labels[serviceType] ?? serviceType;
-      if (req.user!.role === 'customer') {
+      // When an operator submits, confirm to them and alert admins so they can review the documents/details.
+      if (!isPrivileged(req.user!.role)) {
         await notify({ userId: req.user!.id, type: 'application_created', title: 'Application received', message: `Your ${label} application has been submitted and is awaiting review.` });
         await notifyAdmins({ type: 'application_new', title: 'New application', message: `${req.user!.name} submitted a new ${label} application to review.` });
       }
@@ -35,14 +50,15 @@ export function makeCrudController(service: CrudService, serviceType?: string) {
       page: number;
       limit: number;
     };
-    // Customers only see their own applications.
-    const restrictToUserId = req.user!.role === 'customer' ? req.user!.id : undefined;
+    // Operators only see their own applications; admins/super admins see everything.
+    const restrictToUserId = isPrivileged(req.user!.role) ? undefined : req.user!.id;
     const result = await service.list({ search, status, page, limit, restrictToUserId });
     res.json({ success: true, data: result });
   });
 
   const getOne = asyncHandler(async (req: Request, res: Response) => {
-    res.json({ success: true, data: await service.getOne(req.params.id) });
+    const restrictToUserId = isPrivileged(req.user!.role) ? undefined : req.user!.id;
+    res.json({ success: true, data: await service.getOne(req.params.id, restrictToUserId) });
   });
 
   const update = asyncHandler(async (req: Request, res: Response) => {

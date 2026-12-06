@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { FilterQuery } from 'mongoose';
 import { User, IUser, hashPassword, UserRole } from '../models/User';
 import { ApprovalStatus } from '../models/User';
@@ -136,5 +137,56 @@ export async function resetUserPassword(actor: Actor, id: string, newPassword: s
   user.tokenVersion += 1; // force re-login everywhere
   await user.save();
   await audit({ actorId: actor.id, actorName: actor.name, action: 'user.reset_password', targetType: 'User', targetId: user.id });
+  return { id: user.id };
+}
+
+// How long an admin-issued password-reset link stays valid.
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
+
+/**
+ * Admin-issued password reset. Generates a one-time token, stores only its hash,
+ * and returns the raw token so the admin can share a reset link with the user.
+ * The link lets the user set their own password without the admin ever seeing it.
+ */
+export async function createPasswordResetToken(actor: Actor, id: string) {
+  const user = await User.findById(id);
+  if (!user) throw AppError.notFound('User not found.', 'USER_NOT_FOUND');
+  assertCanManage(actor, user.role);
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+  user.resetTokenHash = sha256(token);
+  user.resetTokenExpires = expiresAt;
+  await user.save();
+
+  await audit({ actorId: actor.id, actorName: actor.name, action: 'user.reset_link', targetType: 'User', targetId: user.id });
+  return { token, expiresAt, user: { id: user.id, name: user.name, email: user.email } };
+}
+
+/**
+ * Public: completes a password reset using the token from the admin-issued link.
+ * Validates the token hash and expiry, sets the new password, invalidates the token,
+ * and bumps tokenVersion so any existing sessions are logged out.
+ */
+export async function resetPasswordWithToken(token: string, newPassword: string) {
+  const tokenHash = sha256(token);
+  const user = await User.findOne({
+    resetTokenHash: tokenHash,
+    resetTokenExpires: { $gt: new Date() },
+  }).select('+resetTokenHash +resetTokenExpires');
+
+  if (!user) {
+    throw AppError.badRequest('This reset link is invalid or has expired. Please ask the administrator for a new one.', 'RESET_TOKEN_INVALID');
+  }
+
+  user.passwordHash = await hashPassword(newPassword);
+  user.resetTokenHash = undefined;
+  user.resetTokenExpires = undefined;
+  user.tokenVersion += 1; // force re-login everywhere
+  await user.save();
+
+  await audit({ actorName: user.name, action: 'user.password_reset_completed', targetType: 'User', targetId: user.id });
   return { id: user.id };
 }

@@ -58,8 +58,20 @@ export async function generateFid(farmerId: string, userId: string, photoOverrid
   return serialize(record);
 }
 
-export async function listFid(opts: { search?: string; page: number; limit: number }) {
+/** Charges the print fee for a quick-print card WITHOUT saving any farmer or FID record. */
+export async function chargeForPrint(userId: string, label?: string) {
+  const idempotencyKey = `fidprint:${userId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+  await walletService.debit(userId, FID_CARD_FEE_PAISE, {
+    reason: label ? `FID card print (${label})` : 'FID card print',
+    reference: label,
+    idempotencyKey,
+  });
+  return { charged: FID_CARD_FEE_PAISE, feeRupees: FID_CARD_FEE_PAISE / 100 };
+}
+
+export async function listFid(opts: { search?: string; page: number; limit: number; restrictToUserId?: string }) {
   const filter: FilterQuery<IFidRecord> = {};
+  if (opts.restrictToUserId) (filter as Record<string, unknown>).createdBy = opts.restrictToUserId;
   if (opts.search) {
     const rx = new RegExp(opts.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [{ name: rx }, { fid: rx }];
@@ -74,8 +86,11 @@ export async function listFid(opts: { search?: string; page: number; limit: numb
   return { items: docs.map(serialize), total, page: opts.page, limit: opts.limit };
 }
 
-export async function getFid(id: string) {
+export async function getFid(id: string, restrictToUserId?: string) {
   const record = await FidRecord.findById(id);
   if (!record) throw AppError.notFound('FID record not found.', 'FID_NOT_FOUND');
+  if (restrictToUserId && record.createdBy?.toString() !== restrictToUserId) {
+    throw AppError.notFound('FID record not found.', 'FID_NOT_FOUND');
+  }
   return serialize(record);
 }

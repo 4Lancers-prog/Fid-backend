@@ -65,9 +65,15 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
     return { items: docs.map(serialize), total, page: params.page, limit: params.limit };
   }
 
-  async function getOne(id: string) {
-    const doc = await model.findById(id);
+  async function getOne(id: string, restrictToUserId?: string) {
+    // Populate attached documents (including file data) so reviewers can open the files and full details.
+    const doc = await model.findById(id).populate({ path: 'documents', select: '+data' });
     if (!doc) throw AppError.notFound(`${label} not found.`, notFoundCode);
+    // Operators may only open their own records.
+    if (restrictToUserId) {
+      const owner = (doc as unknown as { createdBy?: { toString(): string } }).createdBy?.toString?.();
+      if (owner !== restrictToUserId) throw AppError.notFound(`${label} not found.`, notFoundCode);
+    }
     return serialize(doc);
   }
 

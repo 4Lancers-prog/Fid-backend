@@ -1,7 +1,7 @@
 import { Schema, model, Document, Types } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-export const USER_ROLES = ['super_admin', 'admin', 'operator', 'loan_executive', 'viewer', 'customer'] as const;
+export const USER_ROLES = ['super_admin', 'admin', 'operator'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
@@ -20,6 +20,8 @@ export interface IUser extends Document {
   registrationPaymentAmount?: number; // paise
   registrationPaymentProof?: string;  // data URL (hidden from list queries)
   tokenVersion: number;
+  resetTokenHash?: string;   // sha256 of a one-time password-reset token (admin-issued)
+  resetTokenExpires?: Date;  // when the reset token stops working
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -40,6 +42,8 @@ const userSchema = new Schema<IUser>(
     registrationPaymentAmount: { type: Number },
     registrationPaymentProof: { type: String, select: false },
     tokenVersion: { type: Number, default: 0 },
+    resetTokenHash: { type: String, select: false },
+    resetTokenExpires: { type: Date, select: false },
   },
   { timestamps: true },
 );
@@ -55,6 +59,8 @@ userSchema.set('toJSON', {
     delete ret._id;
     delete ret.passwordHash;
     delete ret.tokenVersion;
+    delete ret.resetTokenHash;
+    delete ret.resetTokenExpires;
     delete ret.__v;
     return ret;
   },

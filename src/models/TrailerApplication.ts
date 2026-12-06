@@ -7,6 +7,7 @@ export type CertificateType = (typeof CERTIFICATE_TYPES)[number];
 export interface ITrailerApplication extends Document, CommonApplicationDoc {
   applicantName: string;
   mobile: string;
+  email?: string;
   trailerRegistrationNumber?: string;
   trailerType?: string;
   chassisNumber?: string;
@@ -19,6 +20,7 @@ const schema = new Schema<ITrailerApplication>(
   {
     applicantName: { type: String, required: true, trim: true, index: true },
     mobile: { type: String, required: true, trim: true, index: true },
+    email: { type: String, trim: true, lowercase: true },
     trailerRegistrationNumber: { type: String, trim: true, uppercase: true, index: true },
     trailerType: { type: String, trim: true },
     chassisNumber: { type: String, trim: true },

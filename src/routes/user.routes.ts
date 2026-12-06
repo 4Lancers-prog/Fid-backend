@@ -15,5 +15,6 @@ router.patch('/:id', validate(updateUserSchema), userController.update);
 router.patch('/:id/approve', validate(approveUserSchema), userController.approve);
 router.patch('/:id/reject', userController.reject);
 router.patch('/:id/password', validate(resetPasswordSchema), userController.resetPassword);
+router.post('/:id/reset-link', userController.createResetLink);
 
 export default router;

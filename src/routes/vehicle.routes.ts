@@ -11,9 +11,9 @@ const c = makeCrudController(vehicleService, 'vehicle');
 const router = Router();
 router.use(authenticate);
 
-router.post('/', authorize('admin', 'operator', 'customer'), validate(createVehicleSchema), c.create);
-router.get('/', authorize('admin', 'operator', 'viewer', 'customer'), validate(listQuerySchema, 'query'), c.list);
-router.get('/:id', authorize('admin', 'operator', 'viewer'), c.getOne);
+router.post('/', authorize('admin', 'operator'), validate(createVehicleSchema), c.create);
+router.get('/', authorize('admin', 'operator'), validate(listQuerySchema, 'query'), c.list);
+router.get('/:id', authorize('admin', 'operator'), c.getOne);
 router.patch('/:id', authorize('admin', 'operator'), validate(updateVehicleSchema), c.update);
 router.patch('/:id/status', authorize('admin', 'operator'), c.updateStatus);
 

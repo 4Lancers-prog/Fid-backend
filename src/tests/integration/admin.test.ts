@@ -70,8 +70,8 @@ describe('centralized application management', () => {
   async function seed() {
     const op = await createUser('operator');
     const le = await createUser('loan_executive');
-    await request(app).post('/api/crop-applications').set('Authorization', op.authHeader)
-      .send({ farmerName: 'Asha', mobile: '9876543210', cropName: 'Paddy', season: 'kharif' });
+    await request(app).post('/api/trailer-applications').set('Authorization', op.authHeader)
+      .send({ applicantName: 'Asha', mobile: '9876543210', certificateType: 'new_registration' });
     await request(app).post('/api/loan-leads').set('Authorization', le.authHeader)
       .send({ applicantName: 'Meena', mobile: '9876543211', loanType: 'home', loanAmount: 100000 });
   }
@@ -84,12 +84,12 @@ describe('centralized application management', () => {
     expect(all.status).toBe(200);
     expect(all.body.data.total).toBe(2);
     const types = all.body.data.items.map((i: { serviceType: string }) => i.serviceType).sort();
-    expect(types).toContain('crop');
+    expect(types).toContain('trailer');
     expect(types).toContain('loan');
 
-    const cropOnly = await request(app).get('/api/applications?serviceType=crop').set('Authorization', admin.authHeader);
-    expect(cropOnly.body.data.total).toBe(1);
-    expect(cropOnly.body.data.items[0].serviceType).toBe('crop');
+    const trailerOnly = await request(app).get('/api/applications?serviceType=trailer').set('Authorization', admin.authHeader);
+    expect(trailerOnly.body.data.total).toBe(1);
+    expect(trailerOnly.body.data.items[0].serviceType).toBe('trailer');
   });
 
   it('forbids non-admins and updates status via the central endpoint', async () => {
@@ -98,10 +98,10 @@ describe('centralized application management', () => {
     expect((await request(app).get('/api/applications').set('Authorization', operator.authHeader)).status).toBe(403);
 
     const admin = await createUser('admin');
-    const list = await request(app).get('/api/applications?serviceType=crop').set('Authorization', admin.authHeader);
+    const list = await request(app).get('/api/applications?serviceType=trailer').set('Authorization', admin.authHeader);
     const id = list.body.data.items[0].id;
     const upd = await request(app)
-      .patch(`/api/applications/crop/${id}/status`)
+      .patch(`/api/applications/trailer/${id}/status`)
       .set('Authorization', admin.authHeader)
       .send({ status: 'completed', remarks: 'Done' });
     expect(upd.status).toBe(200);

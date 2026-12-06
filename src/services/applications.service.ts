@@ -1,18 +1,10 @@
 import { makeCrudService } from './crudFactory';
-import { CropApplication, ICropApplication } from '../models/CropApplication';
 import { VehicleApplication, IVehicleApplication } from '../models/VehicleApplication';
 import { TrailerApplication, ITrailerApplication } from '../models/TrailerApplication';
 import { LoanLead, ILoanLead } from '../models/LoanLead';
 import { encrypt } from '../utils/crypto';
 import { maskAadhaar } from '../utils/mask';
 
-export const cropService = makeCrudService<ICropApplication>({
-  model: CropApplication,
-  label: 'Crop application',
-  notFoundCode: 'CROP_NOT_FOUND',
-  searchFields: ['farmerName', 'mobile', 'village', 'district', 'cropName', 'surveyNumber'],
-  serialize: (doc) => doc.toJSON(),
-});
 
 export const vehicleService = makeCrudService<IVehicleApplication>({
   model: VehicleApplication,
@@ -43,7 +35,6 @@ export const loanService = makeCrudService<ILoanLead>({
       loanType: input.loanType,
       loanAmount: input.loanAmount,
       farmer: input.farmer,
-      documents: input.documents,
     };
     const pan = input.pan as string | undefined;
     const aadhaar = input.aadhaar as string | undefined;
