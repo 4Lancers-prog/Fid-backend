@@ -17,6 +17,8 @@ import reportsRoutes from './reports.routes';
 import settingsRoutes from './settings.routes';
 import notificationRoutes from './notification.routes';
 import uploadSessionRoutes from './uploadSession.routes';
+import applicationTypeRoutes from './applicationType.routes';
+import customApplicationRoutes from './customApplication.routes';
 
 const router = Router();
 
@@ -37,6 +39,8 @@ router.use('/applications', applicationRoutes);
 router.use('/service-settings', settingsRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/upload-session', uploadSessionRoutes);
+router.use('/application-types', applicationTypeRoutes);
+router.use('/custom-applications', customApplicationRoutes);
 router.use('/documents', documentRoutes);
 router.use('/reports', reportsRoutes);
 

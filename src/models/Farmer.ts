@@ -57,4 +57,7 @@ farmerSchema.set('toJSON', {
   },
 });
 
+// Farmer profiles are temporary: auto-deleted 24 hours after creation (MongoDB TTL).
+farmerSchema.index({ createdAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 });
+
 export const Farmer = model<IFarmer>('Farmer', farmerSchema);

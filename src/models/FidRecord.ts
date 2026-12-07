@@ -33,4 +33,7 @@ const fidRecordSchema = new Schema<IFidRecord>(
   { timestamps: true },
 );
 
+// FID records are temporary: auto-deleted 24 hours after creation (MongoDB TTL).
+fidRecordSchema.index({ createdAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 });
+
 export const FidRecord = model<IFidRecord>('FidRecord', fidRecordSchema);

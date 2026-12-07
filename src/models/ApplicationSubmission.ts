@@ -1,0 +1,63 @@
+import { Schema, model, Document, Types } from 'mongoose';
+import { APPLICATION_STATUSES } from '../constants/status';
+
+export interface ISubmissionDoc {
+  fieldKey?: string;
+  label?: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  data: string; // data URL
+}
+
+export interface IApplicationSubmission extends Document {
+  _id: Types.ObjectId;
+  applicationType: Types.ObjectId;
+  typeName: string; // snapshot of the type name at submission time
+  typeSlug: string;
+  values: Record<string, unknown>;
+  documents: ISubmissionDoc[];
+  status: string;
+  remarks?: string;
+  createdBy: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const subDocSchema = new Schema<ISubmissionDoc>(
+  {
+    fieldKey: { type: String },
+    label: { type: String },
+    fileName: { type: String, required: true },
+    mimeType: { type: String, required: true },
+    sizeBytes: { type: Number, required: true },
+    data: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const schema = new Schema<IApplicationSubmission>(
+  {
+    applicationType: { type: Schema.Types.ObjectId, ref: 'ApplicationType', required: true, index: true },
+    typeName: { type: String, required: true },
+    typeSlug: { type: String, required: true, index: true },
+    values: { type: Schema.Types.Mixed, default: {} },
+    documents: { type: [subDocSchema], default: [] },
+    status: { type: String, enum: APPLICATION_STATUSES, default: 'pending', index: true },
+    remarks: { type: String, trim: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  },
+  { timestamps: true },
+);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+schema.set('toJSON', {
+  transform: (_doc, ret: Record<string, any>) => {
+    ret.id = ret._id;
+    delete ret._id;
+    delete ret.__v;
+    return ret;
+  },
+});
+
+export const ApplicationSubmission = model<IApplicationSubmission>('ApplicationSubmission', schema);
