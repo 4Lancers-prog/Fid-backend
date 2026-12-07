@@ -5,6 +5,10 @@ export interface IServiceSettings extends Document {
   enabledServices: { crop: boolean; vehicle: boolean; trailer: boolean; loan: boolean };
   // Amount (in paise) deducted from the operator's wallet when they submit each service. 0 = free.
   serviceCharges: { crop: number; vehicle: number; trailer: number; loan: number };
+  // Admin-defined format for auto-generated operator login IDs (e.g. prefix "operator" + 3 digits → operator001).
+  loginIdPrefix: string;
+  loginIdPadding: number; // number of zero-padded digits
+  loginIdNext: number;    // next sequence number to assign
   updatedBy?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -26,6 +30,10 @@ const schema = new Schema<IServiceSettings>(
       trailer: { type: Number, default: 39900, min: 0 }, // ₹399 for the Usha tailoring certificate
       loan: { type: Number, default: 0, min: 0 },
     },
+    // Operator login ID auto-generation format.
+    loginIdPrefix: { type: String, default: 'operator', trim: true, lowercase: true },
+    loginIdPadding: { type: Number, default: 3, min: 1, max: 8 },
+    loginIdNext: { type: Number, default: 1, min: 1 },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError';
 import { getOrCreateWallet } from './wallet.service';
 import { audit } from '../utils/audit';
 import { notify } from './notification.service';
+import { generateOperatorLoginId } from './settings.service';
 
 interface Actor {
   id: string;
@@ -56,7 +57,18 @@ function serializeUser(user: IUser, includeProof = false) {
   return json;
 }
 
-export async function adminCreateUser(actor: Actor, input: { name: string; email: string; password: string; role: UserRole }) {
+/** Ensures the given login ID isn't already taken by another account. */
+async function assertLoginIdFree(loginId: string, exceptUserId?: string): Promise<void> {
+  const id = loginId.toLowerCase().trim();
+  const clash = await User.findOne({ loginId: id });
+  if (clash && clash.id !== exceptUserId) {
+    throw AppError.conflict('This login ID is already in use. Please choose another.', 'LOGIN_ID_TAKEN', [
+      { field: 'loginId', message: 'This login ID is already taken.' },
+    ]);
+  }
+}
+
+export async function adminCreateUser(actor: Actor, input: { name: string; email: string; loginId?: string; password: string; role: UserRole }) {
   assertCanManage(actor, input.role, input.role);
   const exists = await User.findOne({ email: input.email });
   if (exists) {
@@ -64,9 +76,19 @@ export async function adminCreateUser(actor: Actor, input: { name: string; email
       { field: 'email', message: 'This email is already registered.' },
     ]);
   }
+  // Use the admin-provided login ID if given; otherwise auto-generate one for operators
+  // using the admin-defined format (prefix + sequence).
+  let loginId: string | undefined;
+  if (input.loginId) {
+    await assertLoginIdFree(input.loginId);
+    loginId = input.loginId.toLowerCase().trim();
+  } else if (input.role === 'operator') {
+    loginId = await generateOperatorLoginId();
+  }
   const user = await User.create({
     name: input.name,
     email: input.email,
+    loginId,
     passwordHash: await hashPassword(input.password),
     role: input.role,
   });
@@ -75,7 +97,7 @@ export async function adminCreateUser(actor: Actor, input: { name: string; email
   return user.toJSON();
 }
 
-export async function updateUser(actor: Actor, id: string, patch: { name?: string; role?: UserRole; isActive?: boolean }) {
+export async function updateUser(actor: Actor, id: string, patch: { name?: string; loginId?: string; role?: UserRole; isActive?: boolean }) {
   const user = await User.findById(id);
   if (!user) throw AppError.notFound('User not found.', 'USER_NOT_FOUND');
 
@@ -84,6 +106,7 @@ export async function updateUser(actor: Actor, id: string, patch: { name?: strin
     throw AppError.forbidden('You cannot change your own role or active status.');
   }
   assertCanManage(actor, user.role, patch.role);
+  if (patch.loginId !== undefined) await assertLoginIdFree(patch.loginId, user.id);
 
   // Prevent removing the last active super admin.
   if ((patch.role && patch.role !== 'super_admin' && user.role === 'super_admin') || (patch.isActive === false && user.role === 'super_admin')) {
@@ -94,6 +117,7 @@ export async function updateUser(actor: Actor, id: string, patch: { name?: strin
   }
 
   if (patch.name !== undefined) user.name = patch.name;
+  if (patch.loginId !== undefined) user.loginId = patch.loginId.toLowerCase().trim();
   if (patch.role !== undefined) user.role = patch.role;
   if (patch.isActive !== undefined) user.isActive = patch.isActive;
   // Role/status changes revoke existing sessions for safety.
@@ -111,8 +135,12 @@ export async function approveUser(actor: Actor, id: string, role?: UserRole) {
   user.approvalStatus = 'approved';
   user.isActive = true;
   if (role) user.role = role;
+  // Assign an auto-generated login ID on approval if this operator doesn't already have one.
+  if (user.role === 'operator' && !user.loginId) {
+    user.loginId = await generateOperatorLoginId();
+  }
   await user.save();
-  await audit({ actorId: actor.id, actorName: actor.name, action: 'user.approve', targetType: 'User', targetId: user.id, meta: { role: user.role } });
+  await audit({ actorId: actor.id, actorName: actor.name, action: 'user.approve', targetType: 'User', targetId: user.id, meta: { role: user.role, loginId: user.loginId } });
   await notify({ userId: user.id, type: 'registration_approved', title: 'Account approved', message: 'Your account has been approved. You can now sign in and use the services.' });
   return user.toJSON();
 }

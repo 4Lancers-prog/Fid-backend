@@ -50,7 +50,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
-  const { user, tokens } = await authService.loginUser(req.body.email, req.body.password);
+  const { user, tokens } = await authService.loginUser(req.body.identifier, req.body.password);
   setRefreshCookie(res, tokens.refreshToken);
   res.json({ success: true, data: { user, accessToken: tokens.accessToken } });
 });

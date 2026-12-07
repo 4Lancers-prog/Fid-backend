@@ -104,14 +104,16 @@ export async function getRegistrationQr() {
   return getActiveSettings();
 }
 
-export async function loginUser(email: string, password: string): Promise<{ user: unknown; tokens: Tokens }> {
-  const user = await User.findOne({ email }).select('+passwordHash');
+export async function loginUser(identifier: string, password: string): Promise<{ user: unknown; tokens: Tokens }> {
+  // Accept either an email or an admin-assigned login ID (both stored lowercase).
+  const id = identifier.toLowerCase().trim();
+  const user = await User.findOne({ $or: [{ email: id }, { loginId: id }] }).select('+passwordHash');
   if (!user) {
-    throw AppError.unauthorized('Invalid email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
+    throw AppError.unauthorized('Invalid login ID / email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
   }
   const ok = await user.comparePassword(password);
   if (!ok) {
-    throw AppError.unauthorized('Invalid email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
+    throw AppError.unauthorized('Invalid login ID / email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
   }
   // Only reveal account-state messages after the password is verified.
   if (user.approvalStatus === 'pending') {

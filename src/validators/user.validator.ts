@@ -7,9 +7,19 @@ const password = z
   .regex(/[A-Za-z]/, 'Password must contain at least one letter.')
   .regex(/\d/, 'Password must contain at least one number.');
 
+// Admin-assigned sign-in ID: 3–32 chars, letters/digits/._- (stored lowercase).
+// An empty string is treated as "not provided" so the field can be left blank.
+const loginId = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9._-]{3,32}$/, 'Login ID must be 3–32 characters: letters, digits, dot, underscore or hyphen.')
+  .optional()
+  .or(z.literal('').transform(() => undefined));
+
 export const adminCreateUserSchema = z.object({
   name: z.string().trim().min(2, "Please enter the user's name."),
   email: z.string().trim().email('Enter a valid email address.'),
+  loginId,
   password,
   role: z.enum(USER_ROLES, { message: 'Please select a role.' }),
 });
@@ -17,10 +27,11 @@ export const adminCreateUserSchema = z.object({
 export const updateUserSchema = z
   .object({
     name: z.string().trim().min(2, "Please enter the user's name.").optional(),
+    loginId,
     role: z.enum(USER_ROLES).optional(),
     isActive: z.boolean().optional(),
   })
-  .refine((v) => v.name !== undefined || v.role !== undefined || v.isActive !== undefined, {
+  .refine((v) => v.name !== undefined || v.loginId !== undefined || v.role !== undefined || v.isActive !== undefined, {
     message: 'Provide at least one field to update.',
   });
 

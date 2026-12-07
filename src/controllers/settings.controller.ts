@@ -9,5 +9,6 @@ export const get = asyncHandler(async (_req: Request, res: Response) => {
 export const update = asyncHandler(async (req: Request, res: Response) => {
   const enabledServices = (req.body?.enabledServices ?? undefined) as Record<string, boolean> | undefined;
   const serviceCharges = (req.body?.serviceCharges ?? undefined) as Record<string, number> | undefined;
-  res.json({ success: true, data: await settingsService.updateServiceSettings({ enabledServices, serviceCharges }, req.user!.id) });
+  const loginIdFormat = (req.body?.loginIdFormat ?? undefined) as { prefix?: string; padding?: number } | undefined;
+  res.json({ success: true, data: await settingsService.updateServiceSettings({ enabledServices, serviceCharges, loginIdFormat }, req.user!.id) });
 });

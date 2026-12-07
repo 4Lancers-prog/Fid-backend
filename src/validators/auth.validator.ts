@@ -34,7 +34,8 @@ export const publicRegisterSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.'),
+  // Either an email address or an admin-assigned login ID.
+  identifier: z.string().trim().min(1, 'Please enter your email or login ID.'),
   password: z.string().min(1, 'Please enter your password.'),
 });
 

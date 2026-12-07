@@ -11,6 +11,7 @@ export interface IUser extends Document {
   _id: Types.ObjectId;
   name: string;
   email: string;
+  loginId?: string; // admin-assigned sign-in ID (operators can log in with this instead of email)
   passwordHash: string;
   role: UserRole;
   isActive: boolean;
@@ -31,6 +32,8 @@ const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    // Admin-assigned login ID. Optional; unique among those that have one (sparse index below).
+    loginId: { type: String, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: USER_ROLES, default: 'operator', required: true },
     isActive: { type: Boolean, default: true },
@@ -67,6 +70,7 @@ userSchema.set('toJSON', {
 });
 
 userSchema.index({ registrationPaymentUtr: 1 }, { unique: true, sparse: true });
+userSchema.index({ loginId: 1 }, { unique: true, sparse: true });
 
 export async function hashPassword(plain: string): Promise<string> {
   const salt = await bcrypt.genSalt(12);
