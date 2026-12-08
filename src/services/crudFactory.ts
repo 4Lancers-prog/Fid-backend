@@ -57,6 +57,7 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
     const [docs, total] = await Promise.all([
       model
         .find(filter)
+        .select('-certificate.data') // keep heavy certificate file out of list responses
         .sort({ createdAt: -1 })
         .skip((params.page - 1) * params.limit)
         .limit(params.limit),
@@ -87,10 +88,21 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
     return serialize(doc);
   }
 
-  async function updateStatus(id: string, status: ApplicationStatus, remarks: string | undefined, userId: string) {
+  async function updateStatus(
+    id: string,
+    status: ApplicationStatus,
+    remarks: string | undefined,
+    userId: string,
+    certificate?: { fileName: string; mimeType: string; data: string },
+  ) {
     const doc = await model.findByIdAndUpdate(
       id,
-      { status, ...(remarks !== undefined ? { remarks } : {}), updatedBy: userId },
+      {
+        status,
+        ...(remarks !== undefined ? { remarks } : {}),
+        ...(certificate ? { certificate: { ...certificate, uploadedAt: new Date() } } : {}),
+        updatedBy: userId,
+      },
       { new: true, runValidators: true },
     );
     if (!doc) throw AppError.notFound(`${label} not found.`, notFoundCode);

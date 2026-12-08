@@ -66,13 +66,31 @@ export function makeCrudController(service: CrudService, serviceType?: string) {
   });
 
   const updateStatus = asyncHandler(async (req: Request, res: Response) => {
-    const { status, remarks } = req.body as { status?: string; remarks?: string };
+    const { status, remarks, certificate } = req.body as {
+      status?: string;
+      remarks?: string;
+      certificate?: { fileName?: string; mimeType?: string; data?: string } | null;
+    };
     if (!status || !APPLICATION_STATUSES.includes(status as ApplicationStatus)) {
       throw AppError.badRequest('Please provide a valid status.', 'INVALID_STATUS', [
         { field: 'status', message: 'Select a valid status.' },
       ]);
     }
-    const doc = await service.updateStatus(req.params.id, status as ApplicationStatus, remarks, req.user!.id);
+    let cert: { fileName: string; mimeType: string; data: string } | undefined;
+    if (certificate && certificate.data) {
+      // Guard against oversized uploads (base64 ~ 1.37x of bytes). Limit ~8 MB file.
+      if (certificate.data.length > 11_000_000) {
+        throw AppError.badRequest('Certificate file is too large (max 8 MB).', 'CERT_TOO_LARGE', [
+          { field: 'certificate', message: 'Please upload a file up to 8 MB.' },
+        ]);
+      }
+      cert = {
+        fileName: (certificate.fileName || 'certificate').toString(),
+        mimeType: (certificate.mimeType || 'application/octet-stream').toString(),
+        data: certificate.data,
+      };
+    }
+    const doc = await service.updateStatus(req.params.id, status as ApplicationStatus, remarks, req.user!.id, cert);
     if (serviceType) {
       const labels: Record<string, string> = { crop: 'Crop insurance', vehicle: 'Vehicle insurance', trailer: 'Usha tailoring certificate', loan: 'Loan' };
       const createdBy = (doc as { createdBy?: { toString(): string } }).createdBy?.toString?.();
