@@ -17,3 +17,7 @@ export const upload = asyncHandler(async (req: Request, res: Response) => {
 export const clear = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await svc.clearSession(req.params.token) });
 });
+
+export const expire = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await svc.expireSession(req.params.token, req.user!.id) });
+});
