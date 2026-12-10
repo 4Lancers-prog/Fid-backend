@@ -45,7 +45,8 @@ export function createApp(): Application {
     }),
   );
 
-  app.use(express.json({ limit: '5mb' }));
+  // 12 MB: an 8 MB certificate becomes ~11 MB once base64-encoded in the JSON body.
+  app.use(express.json({ limit: '12mb' }));
   app.use(express.urlencoded({ extended: true, limit: '5mb' }));
   app.use(cookieParser());
 
