@@ -4,7 +4,7 @@ export interface IServiceSettings extends Document {
   _id: Types.ObjectId;
   enabledServices: { crop: boolean; vehicle: boolean; trailer: boolean; loan: boolean };
   // Amount (in paise) deducted from the operator's wallet when they submit each service. 0 = free.
-  serviceCharges: { crop: number; vehicle: number; trailer: number; loan: number };
+  serviceCharges: { crop: number; vehicle: number; trailer: number; loan: number; fid: number };
   // Admin-defined format for auto-generated operator login IDs (e.g. prefix "operator" + 3 digits → operator001).
   loginIdPrefix: string;
   loginIdPadding: number; // number of zero-padded digits
@@ -29,6 +29,7 @@ const schema = new Schema<IServiceSettings>(
       vehicle: { type: Number, default: 0, min: 0 },
       trailer: { type: Number, default: 39900, min: 0 }, // ₹399 for the Usha tailoring certificate
       loan: { type: Number, default: 0, min: 0 },
+      fid: { type: Number, default: 500, min: 0 }, // ₹5 per FID card download/print
     },
     // Operator login ID auto-generation format.
     loginIdPrefix: { type: String, default: 'operator', trim: true, lowercase: true },
