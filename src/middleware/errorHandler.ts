@@ -44,7 +44,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       : { success: false, error: { code: 'INVALID_VALUE', message: `Invalid value for "${err.path}".`, fields: [{ field: err.path, message: 'Invalid value.' }] } };
   } else if ((err as { type?: string })?.type === 'entity.too.large') {
     status = 413;
-    body = { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'The uploaded file is too large. Please upload a smaller file (max 8 MB).' } };
+    body = { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'The uploaded files are too large. Please upload smaller files (max 8 MB each).' } };
   } else if (isDuplicateKeyError(err)) {
     status = 409;
     body = {
