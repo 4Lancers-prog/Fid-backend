@@ -38,7 +38,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     body = { success: false, error: { code: 'VALIDATION_ERROR', message: 'Please correct the highlighted fields.', fields } };
   } else if (err instanceof mongoose.Error.CastError) {
     status = 400;
-    body = { success: false, error: { code: 'INVALID_ID', message: 'The provided identifier is not valid.' } };
+    // Only call it an identifier problem when it really is the _id; otherwise name the field.
+    body = err.path === '_id'
+      ? { success: false, error: { code: 'INVALID_ID', message: 'The provided identifier is not valid.' } }
+      : { success: false, error: { code: 'INVALID_VALUE', message: `Invalid value for "${err.path}".`, fields: [{ field: err.path, message: 'Invalid value.' }] } };
+  } else if ((err as { type?: string })?.type === 'entity.too.large') {
+    status = 413;
+    body = { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'The uploaded file is too large. Please upload a smaller file (max 8 MB).' } };
   } else if (isDuplicateKeyError(err)) {
     status = 409;
     body = {
