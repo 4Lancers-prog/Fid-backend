@@ -40,7 +40,7 @@ export async function listUsers(opts: { search?: string; role?: UserRole; approv
 }
 
 export async function getUser(id: string) {
-  const user = await User.findById(id).select('+registrationPaymentProof');
+  const user = await User.findById(id).select('+registrationPaymentProof +registrationDocuments');
   if (!user) throw AppError.notFound('User not found.', 'USER_NOT_FOUND');
   return serializeUser(user, true);
 }
@@ -97,7 +97,7 @@ export async function adminCreateUser(actor: Actor, input: { name: string; email
   return user.toJSON();
 }
 
-export async function updateUser(actor: Actor, id: string, patch: { name?: string; loginId?: string; role?: UserRole; isActive?: boolean }) {
+export async function updateUser(actor: Actor, id: string, patch: { name?: string; email?: string; mobile?: string; loginId?: string; role?: UserRole; isActive?: boolean }) {
   const user = await User.findById(id);
   if (!user) throw AppError.notFound('User not found.', 'USER_NOT_FOUND');
 
@@ -108,6 +108,16 @@ export async function updateUser(actor: Actor, id: string, patch: { name?: strin
   assertCanManage(actor, user.role, patch.role);
   if (patch.loginId !== undefined) await assertLoginIdFree(patch.loginId, user.id);
 
+  // A changed email must stay unique.
+  if (patch.email !== undefined && patch.email.toLowerCase() !== user.email.toLowerCase()) {
+    const dupe = await User.findOne({ email: patch.email, _id: { $ne: user._id } });
+    if (dupe) {
+      throw AppError.conflict('Another account already uses this email.', 'EMAIL_TAKEN', [
+        { field: 'email', message: 'This email is already registered.' },
+      ]);
+    }
+  }
+
   // Prevent removing the last active super admin.
   if ((patch.role && patch.role !== 'super_admin' && user.role === 'super_admin') || (patch.isActive === false && user.role === 'super_admin')) {
     const activeSupers = await User.countDocuments({ role: 'super_admin', isActive: true });
@@ -117,6 +127,8 @@ export async function updateUser(actor: Actor, id: string, patch: { name?: strin
   }
 
   if (patch.name !== undefined) user.name = patch.name;
+  if (patch.email !== undefined) user.email = patch.email;
+  if (patch.mobile !== undefined) user.mobile = patch.mobile;
   if (patch.loginId !== undefined) user.loginId = patch.loginId.toLowerCase().trim();
   if (patch.role !== undefined) user.role = patch.role;
   if (patch.isActive !== undefined) user.isActive = patch.isActive;

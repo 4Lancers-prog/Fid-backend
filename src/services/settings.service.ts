@@ -2,9 +2,11 @@ import { ServiceSettings, IServiceSettings } from '../models/Settings';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 
-const ENABLED_DEFAULTS = { crop: true, vehicle: true, trailer: true, loan: true };
+// Usha tailoring (trailer) and Loan leads are OFF by default — admin can enable them in Service Settings.
+const ENABLED_DEFAULTS = { crop: true, vehicle: true, trailer: false, loan: false };
 // Charges in paise. Default: Usha tailoring certificate ₹399; everything else free until the admin sets a price.
-const CHARGE_DEFAULTS = { crop: 0, vehicle: 0, trailer: 39900, loan: 0 };
+// `fid` = price of one FID card download/print (₹5 default).
+const CHARGE_DEFAULTS = { crop: 0, vehicle: 0, trailer: 39900, loan: 0, fid: 500 };
 // Operator login ID auto-generation defaults.
 const LOGINID_DEFAULTS = { prefix: 'operator', padding: 3, next: 1 };
 

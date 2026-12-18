@@ -1,4 +1,4 @@
-import { FilterQuery, Model } from 'mongoose';
+import { FilterQuery, Model, isValidObjectId } from 'mongoose';
 import { AppError } from '../utils/AppError';
 import { APPLICATION_STATUSES, ApplicationStatus } from '../constants/status';
 
@@ -22,6 +22,12 @@ interface CrudConfig<TDoc> {
   notFoundCode: string;
 }
 
+function assertId(id: string, label: string): void {
+  if (!id || !isValidObjectId(id)) {
+    throw AppError.badRequest(`Invalid ${label.toLowerCase()} ID. Refresh the page and try again.`, 'INVALID_ID');
+  }
+}
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -31,7 +37,18 @@ function escapeRegex(value: string): string {
  * application-style collection, keeping each module thin and consistent.
  */
 export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
-  const { model, label, searchFields, serialize, mapCreate, notFoundCode } = config;
+  const { model, label, searchFields, mapCreate, notFoundCode } = config;
+
+  // Vehicle / trailer / loan models don't expose an `id` in toJSON (only `_id`). The frontend
+  // uses `id` in URLs (e.g. PATCH /vehicle-applications/:id/status), so always include it.
+  const serialize = (doc: TDoc): unknown => {
+    const out = config.serialize(doc);
+    const rawId = (doc as unknown as { _id?: { toString(): string } })._id;
+    if (out && typeof out === 'object' && rawId && (out as { id?: unknown }).id == null) {
+      (out as { id?: string }).id = rawId.toString();
+    }
+    return out;
+  };
 
   async function create(input: Record<string, unknown>, userId: string) {
     const payload = mapCreate ? mapCreate(input) : input;
@@ -67,6 +84,7 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
   }
 
   async function getOne(id: string, restrictToUserId?: string) {
+    assertId(id, label);
     // Populate attached documents (including file data) so reviewers can open the files and full details.
     const doc = await model.findById(id).populate({ path: 'documents', select: '+data' });
     if (!doc) throw AppError.notFound(`${label} not found.`, notFoundCode);
@@ -79,6 +97,7 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
   }
 
   async function update(id: string, input: Record<string, unknown>, userId: string) {
+    assertId(id, label);
     const doc = await model.findByIdAndUpdate(
       id,
       { ...input, updatedBy: userId },
@@ -95,6 +114,7 @@ export function makeCrudService<TDoc>(config: CrudConfig<TDoc>) {
     userId: string,
     certificate?: { fileName: string; mimeType: string; data: string },
   ) {
+    assertId(id, label);
     const doc = await model.findByIdAndUpdate(
       id,
       {

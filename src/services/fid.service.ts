@@ -1,3 +1,4 @@
+import { getServiceCharge } from './settings.service';
 import { FilterQuery } from 'mongoose';
 import { FidRecord, IFidRecord } from '../models/FidRecord';
 import { Farmer } from '../models/Farmer';
@@ -6,7 +7,13 @@ import { maskAadhaar } from '../utils/mask';
 import * as walletService from './wallet.service';
 
 /** Price (in paise) charged to generate/print one FID card. ₹5.00. */
+/** Default FID card fee (₹5). The live price is set by the admin in Service settings (key `fid`). */
 export const FID_CARD_FEE_PAISE = 500;
+
+/** Current FID card fee in paise, as set by the admin. */
+export async function getFidFeePaise(): Promise<number> {
+  return getServiceCharge('fid');
+}
 
 function serialize(r: IFidRecord) {
   return {
@@ -38,7 +45,8 @@ export async function generateFid(farmerId: string, userId: string, photoOverrid
   }
 
   const idempotencyKey = `fid:${farmerId}:${userId}:${Date.now()}`;
-  await walletService.debit(userId, FID_CARD_FEE_PAISE, {
+  const feePaise = await getFidFeePaise();
+  if (feePaise > 0) await walletService.debit(userId, feePaise, {
     reason: `FID card generation for ${farmer.name} (${farmer.fid})`,
     reference: farmer.fid,
     idempotencyKey,
@@ -61,12 +69,15 @@ export async function generateFid(farmerId: string, userId: string, photoOverrid
 /** Charges the print fee for a quick-print card WITHOUT saving any farmer or FID record. */
 export async function chargeForPrint(userId: string, label?: string) {
   const idempotencyKey = `fidprint:${userId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
-  await walletService.debit(userId, FID_CARD_FEE_PAISE, {
-    reason: label ? `FID card print (${label})` : 'FID card print',
-    reference: label,
-    idempotencyKey,
-  });
-  return { charged: FID_CARD_FEE_PAISE, feeRupees: FID_CARD_FEE_PAISE / 100 };
+  const feePaise = await getFidFeePaise();
+  if (feePaise > 0) {
+    await walletService.debit(userId, feePaise, {
+      reason: label ? `FID card print (${label})` : 'FID card print',
+      reference: label,
+      idempotencyKey,
+    });
+  }
+  return { charged: feePaise, feeRupees: feePaise / 100 };
 }
 
 export async function listFid(opts: { search?: string; page: number; limit: number; restrictToUserId?: string }) {

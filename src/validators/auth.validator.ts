@@ -12,6 +12,36 @@ export const registerSchema = z.object({
   role: z.enum(USER_ROLES).optional(),
 });
 
+// Documents an applicant attaches at registration (ID proof, photo, etc.). Each file is a
+// data URL; capped in size and count so a signup payload stays reasonable.
+const registrationDocument = z.object({
+  label: z.string().trim().max(60).optional(),
+  fileName: z.string().min(1).max(200),
+  mimeType: z.string().optional(),
+  data: z.string().min(1).max(11_000_000, 'Each document must be under ~8 MB.'),
+});
+export const registrationDocumentsField = z.array(registrationDocument).max(8, 'You can attach up to 8 documents.').optional();
+
+// A rejected applicant corrects their details and resubmits. They authenticate with their
+// existing email + password; the registration payment already on file is reused, so no new
+// payment is required (paymentUtr/proof are optional, only for correcting a wrong payment).
+export const registerResubmitSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address.'),
+  password: z.string().min(1, 'Please enter your password.'),
+  name: z.string().trim().min(2, 'Please enter your full name.'),
+  mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number.'),
+  paymentUtr: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{6,32}$/, 'Enter the payment reference / UTR (6–32 letters or digits).')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  paymentAmountRupees: z.coerce.number().positive('Enter the amount you paid.').max(1000000).optional(),
+  paymentProof: z.string().optional(),
+  documents: registrationDocumentsField,
+});
+
 export const publicRegisterSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your full name.'),
   email: z.string().trim().email('Enter a valid email address.'),
@@ -31,6 +61,7 @@ export const publicRegisterSchema = z.object({
     .or(z.literal('').transform(() => undefined)),
   paymentAmountRupees: z.coerce.number().positive('Enter the amount you paid.').max(1000000).optional(),
   paymentProof: z.string().optional(),
+  documents: registrationDocumentsField,
 });
 
 export const loginSchema = z.object({

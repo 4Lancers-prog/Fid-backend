@@ -21,5 +21,5 @@ export const getOne = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateStatus = asyncHandler(async (req: Request, res: Response) => {
-  res.json({ success: true, data: await appService.updateStatus(req.params.id, req.body.status, req.body.remarks, actor(req)) });
+  res.json({ success: true, data: await appService.updateStatus(req.params.id, req.body.status, req.body.remarks, actor(req), req.body.certificate) });
 });

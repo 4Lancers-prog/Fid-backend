@@ -14,6 +14,7 @@ const fieldSchema = z.object({
 export const createTypeSchema = z.object({
   name: z.string().trim().min(2, 'Give the application a name.'),
   description: z.string().trim().optional(),
+  category: z.string().trim().max(60).optional(),
   fields: z.array(fieldSchema).min(1, 'Add at least one field.'),
   requiredDocuments: z.array(z.string().trim()).optional(),
   chargeRupees: z.number().min(0).optional(),
@@ -23,6 +24,7 @@ export const createTypeSchema = z.object({
 export const updateTypeSchema = z.object({
   name: z.string().trim().min(2).optional(),
   description: z.string().trim().optional(),
+  category: z.string().trim().max(60).optional(),
   fields: z.array(fieldSchema).min(1).optional(),
   requiredDocuments: z.array(z.string().trim()).optional(),
   chargeRupees: z.number().min(0).optional(),
@@ -46,6 +48,15 @@ export const submitSchema = z.object({
 export const submissionStatusSchema = z.object({
   status: z.enum(APPLICATION_STATUSES),
   remarks: z.string().trim().optional(),
+  // Optional certificate/result file the admin attaches while reviewing. null clears it.
+  certificate: z
+    .object({
+      fileName: z.string().optional(),
+      mimeType: z.string().optional(),
+      data: z.string().min(1),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const submissionListQuerySchema = z.object({

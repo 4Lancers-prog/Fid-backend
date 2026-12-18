@@ -12,5 +12,7 @@ router.post('/', authenticate, controller.create);
 router.get('/:token', controller.info);
 router.post('/:token/documents', validate(createDocumentSchema), controller.upload);
 router.delete('/:token/documents', controller.clear);
+// Logged-in owner ends the session early (after downloading) so the QR can't be used again.
+router.post('/:token/expire', authenticate, controller.expire);
 
 export default router;

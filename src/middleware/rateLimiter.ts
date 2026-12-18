@@ -19,6 +19,9 @@ export const authLimiter = rateLimit({
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
+  // Never rate-limit the session restore that runs on every page load: behind Railway /
+  // Cloudflare all users can share one proxy IP, and a 429 here used to log people out.
+  skip: (req) => req.path === '/auth/refresh' || req.path === '/auth/me',
   standardHeaders: true,
   legacyHeaders: false,
   message: {

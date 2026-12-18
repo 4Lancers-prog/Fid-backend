@@ -17,6 +17,8 @@ export interface IApplicationSubmission extends Document {
   typeSlug: string;
   values: Record<string, unknown>;
   documents: ISubmissionDoc[];
+  // Certificate/result file the admin uploads when processing the application.
+  certificate?: { fileName?: string; mimeType?: string; data?: string; uploadedAt?: Date };
   status: string;
   remarks?: string;
   createdBy: Types.ObjectId;
@@ -43,6 +45,12 @@ const schema = new Schema<IApplicationSubmission>(
     typeSlug: { type: String, required: true, index: true },
     values: { type: Schema.Types.Mixed, default: {} },
     documents: { type: [subDocSchema], default: [] },
+    certificate: {
+      fileName: { type: String },
+      mimeType: { type: String },
+      data: { type: String }, // data URL
+      uploadedAt: { type: Date },
+    },
     status: { type: String, enum: APPLICATION_STATUSES, default: 'pending', index: true },
     remarks: { type: String, trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },

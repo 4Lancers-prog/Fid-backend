@@ -20,6 +20,8 @@ export interface IUser extends Document {
   registrationPaymentUtr?: string;
   registrationPaymentAmount?: number; // paise
   registrationPaymentProof?: string;  // data URL (hidden from list queries)
+  // Documents the applicant attached at registration (ID proof, etc.). Hidden from list queries.
+  registrationDocuments?: { label?: string; fileName?: string; mimeType?: string; data?: string; uploadedAt?: Date }[];
   tokenVersion: number;
   resetTokenHash?: string;   // sha256 of a one-time password-reset token (admin-issued)
   resetTokenExpires?: Date;  // when the reset token stops working
@@ -44,6 +46,19 @@ const userSchema = new Schema<IUser>(
     registrationPaymentUtr: { type: String, trim: true },
     registrationPaymentAmount: { type: Number },
     registrationPaymentProof: { type: String, select: false },
+    registrationDocuments: {
+      type: [
+        {
+          label: { type: String },
+          fileName: { type: String },
+          mimeType: { type: String },
+          data: { type: String }, // data URL
+          uploadedAt: { type: Date },
+        },
+      ],
+      default: undefined,
+      select: false, // kept out of list queries; included only when fetching one user
+    },
     tokenVersion: { type: Number, default: 0 },
     resetTokenHash: { type: String, select: false },
     resetTokenExpires: { type: Date, select: false },

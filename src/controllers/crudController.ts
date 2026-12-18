@@ -99,7 +99,8 @@ export function makeCrudController(service: CrudService, serviceType?: string) {
           userId: createdBy,
           type: 'application_status',
           title: 'Application updated',
-          message: `Your ${labels[serviceType] ?? serviceType} application is now "${status.replace('_', ' ')}".`,
+          message: `Your ${labels[serviceType] ?? serviceType} application is now "${status.replace('_', ' ')}".`
+            + (cert ? ' The certificate is ready — open the application and click "Download certificate".' : ''),
         });
       }
     }

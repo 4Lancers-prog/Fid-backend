@@ -27,13 +27,21 @@ export const adminCreateUserSchema = z.object({
 export const updateUserSchema = z
   .object({
     name: z.string().trim().min(2, "Please enter the user's name.").optional(),
+    email: z.string().trim().email('Enter a valid email address.').optional(),
+    mobile: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number.')
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
     loginId,
     role: z.enum(USER_ROLES).optional(),
     isActive: z.boolean().optional(),
   })
-  .refine((v) => v.name !== undefined || v.loginId !== undefined || v.role !== undefined || v.isActive !== undefined, {
-    message: 'Provide at least one field to update.',
-  });
+  .refine(
+    (v) => v.name !== undefined || v.email !== undefined || v.mobile !== undefined || v.loginId !== undefined || v.role !== undefined || v.isActive !== undefined,
+    { message: 'Provide at least one field to update.' },
+  );
 
 export const resetPasswordSchema = z.object({ password });
 

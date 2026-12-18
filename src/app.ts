@@ -45,7 +45,9 @@ export function createApp(): Application {
     }),
   );
 
-  app.use(express.json({ limit: '5mb' }));
+  // 30 MB: files travel base64-encoded in JSON (8 MB file ≈ 11 MB). Custom application forms
+  // send all their documents in one request, so allow room for a few files at once.
+  app.use(express.json({ limit: '30mb' }));
   app.use(express.urlencoded({ extended: true, limit: '5mb' }));
   app.use(cookieParser());
 

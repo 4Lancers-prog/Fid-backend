@@ -17,6 +17,7 @@ export interface IApplicationType extends Document {
   name: string;
   slug: string;
   description?: string;
+  category?: string;  // optional service hub/group, e.g. "Financial Services", "RTO Services"
   fields: IFieldDef[];
   requiredDocuments: string[]; // labels of documents the operator must attach, e.g. ["Aadhaar", "PAN"]
   chargePaise: number;         // wallet fee charged to operators on submission (0 = free)
@@ -43,6 +44,7 @@ const schema = new Schema<IApplicationType>(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, trim: true, lowercase: true },
     description: { type: String, trim: true },
+    category: { type: String, trim: true },
     fields: { type: [fieldSchema], default: [] },
     requiredDocuments: [{ type: String, trim: true }],
     chargePaise: { type: Number, default: 0, min: 0 },

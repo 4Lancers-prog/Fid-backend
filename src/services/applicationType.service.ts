@@ -16,6 +16,7 @@ interface FieldInput {
 interface TypeInput {
   name: string;
   description?: string;
+  category?: string;
   fields: FieldInput[];
   requiredDocuments?: string[];
   chargeRupees?: number;
@@ -67,6 +68,7 @@ export async function createType(input: TypeInput, actor: Actor) {
     name: input.name.trim(),
     slug,
     description: input.description?.trim(),
+    category: input.category?.trim() || undefined,
     fields: normaliseFields(input.fields),
     requiredDocuments: (input.requiredDocuments ?? []).filter(Boolean),
     chargePaise: Math.max(0, Math.round((input.chargeRupees ?? 0) * 100)),
@@ -82,6 +84,7 @@ export async function updateType(id: string, input: Partial<TypeInput>, actor: A
   if (!doc) throw AppError.notFound('Application type not found.', 'TYPE_NOT_FOUND');
   if (input.name !== undefined) doc.name = input.name.trim();
   if (input.description !== undefined) doc.description = input.description?.trim();
+  if (input.category !== undefined) doc.category = input.category?.trim() || undefined;
   if (input.fields !== undefined) doc.fields = normaliseFields(input.fields) as IApplicationType['fields'];
   if (input.requiredDocuments !== undefined) doc.requiredDocuments = input.requiredDocuments.filter(Boolean);
   if (input.chargeRupees !== undefined) doc.chargePaise = Math.max(0, Math.round(input.chargeRupees * 100));

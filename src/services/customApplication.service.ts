@@ -88,7 +88,7 @@ export async function list(opts: { typeSlug?: string; status?: string; page: num
   const limit = Math.min(100, Math.max(1, opts.limit || 20));
   const [items, total] = await Promise.all([
     ApplicationSubmission.find(filter)
-      .select('-documents.data') // keep list light; full data comes from getOne
+      .select('-documents.data -certificate.data') // keep list light; full data comes from getOne
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -106,13 +106,44 @@ export async function getOne(id: string, restrictToUserId?: string) {
   return doc.toJSON();
 }
 
-export async function updateStatus(id: string, status: string, remarks: string | undefined, actor: Actor) {
+interface CertInput { fileName?: string; mimeType?: string; data: string }
+
+export async function updateStatus(
+  id: string,
+  status: string,
+  remarks: string | undefined,
+  actor: Actor,
+  certificate?: CertInput | null,
+) {
   const doc = await ApplicationSubmission.findById(id);
   if (!doc) throw AppError.notFound('Application not found.', 'APPLICATION_NOT_FOUND');
   doc.status = status;
   if (remarks !== undefined) doc.remarks = remarks;
+
+  // Admin can attach (or replace) the certificate on any application, or clear it with null.
+  let certUploaded = false;
+  if (certificate === null) {
+    doc.certificate = undefined;
+  } else if (certificate && certificate.data) {
+    const check = validateDocumentDataUrl(certificate.data);
+    if (!check.ok) throw AppError.badRequest(check.message!, 'INVALID_CERTIFICATE');
+    doc.certificate = {
+      fileName: certificate.fileName || 'certificate',
+      mimeType: certificate.mimeType || check.mime || 'application/octet-stream',
+      data: certificate.data,
+      uploadedAt: new Date(),
+    };
+    certUploaded = true;
+  }
+
   await doc.save();
-  await audit({ actorId: actor.id, actorName: actor.name, action: 'application.status', targetType: 'ApplicationSubmission', targetId: doc.id, meta: { status } });
-  await notify({ userId: doc.createdBy.toString(), type: 'application_status', title: 'Application updated', message: `Your ${doc.typeName} application is now "${status}".` });
+  await audit({ actorId: actor.id, actorName: actor.name, action: 'application.status', targetType: 'ApplicationSubmission', targetId: doc.id, meta: { status, certificate: certUploaded } });
+  await notify({
+    userId: doc.createdBy.toString(),
+    type: 'application_status',
+    title: certUploaded ? 'Certificate ready' : 'Application updated',
+    message: `Your ${doc.typeName} application is now "${status}".`
+      + (certUploaded ? ' The certificate is ready — open the application to download it.' : ''),
+  });
   return doc.toJSON();
 }

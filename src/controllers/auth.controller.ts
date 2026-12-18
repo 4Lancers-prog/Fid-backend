@@ -43,6 +43,14 @@ export const registerRequest = asyncHandler(async (req: Request, res: Response) 
   });
 });
 
+export const registerResubmit = asyncHandler(async (req: Request, res: Response) => {
+  const user = await authService.resubmitRegistration(req.body);
+  res.status(200).json({
+    success: true,
+    data: { user, message: 'Your updated registration has been submitted for review. No additional payment is required.' },
+  });
+});
+
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const { user, tokens } = await authService.registerUser(req.body);
   setRefreshCookie(res, tokens.refreshToken);

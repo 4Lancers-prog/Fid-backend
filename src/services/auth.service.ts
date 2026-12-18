@@ -3,6 +3,19 @@ import { AppError } from '../utils/AppError';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt';
 import { getOrCreateWallet } from './wallet.service';
 import { validateImageDataUrl } from '../utils/file';
+import { validateDocumentDataUrl } from '../utils/documentValidation';
+
+interface RegDocInput { label?: string; fileName: string; mimeType?: string; data: string }
+
+// Validates and normalises registration documents (ID proof, etc.) into stored form.
+function buildRegistrationDocuments(docs?: RegDocInput[]) {
+  if (!docs?.length) return undefined;
+  return docs.map((d) => {
+    const check = validateDocumentDataUrl(d.data);
+    if (!check.ok) throw AppError.badRequest(check.message!, 'INVALID_DOCUMENT', [{ field: 'documents', message: check.message! }]);
+    return { label: d.label, fileName: d.fileName, mimeType: check.mime!, data: d.data, uploadedAt: new Date() };
+  });
+}
 import { notifyAdmins } from './notification.service';
 
 interface Tokens {
@@ -41,6 +54,79 @@ export async function registerUser(input: {
   return { user: user.toJSON(), tokens };
 }
 
+/**
+ * A rejected applicant corrects their details and resubmits for review. They prove ownership
+ * with their existing email + password. The registration payment already captured at signup is
+ * reused — the applicant is NOT charged again. They may optionally correct the payment
+ * reference/proof (e.g. if a wrong UTR was the reason for rejection), but it is never required.
+ */
+export async function resubmitRegistration(input: {
+  email: string;
+  password: string;
+  name: string;
+  mobile: string;
+  paymentUtr?: string;
+  paymentAmountRupees?: number;
+  paymentProof?: string;
+  documents?: RegDocInput[];
+}): Promise<unknown> {
+  const user = await User.findOne({ email: input.email }).select('+passwordHash +registrationPaymentProof');
+  if (!user) {
+    throw AppError.unauthorized('Invalid email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
+  }
+  const ok = await user.comparePassword(input.password);
+  if (!ok) {
+    throw AppError.unauthorized('Invalid email or password. Please check your details and try again.', 'INVALID_CREDENTIALS');
+  }
+  if (user.approvalStatus !== 'rejected') {
+    const message =
+      user.approvalStatus === 'pending'
+        ? 'Your registration is already awaiting approval — there is nothing to resubmit.'
+        : 'This account is already active. Please sign in instead.';
+    throw new AppError(409, 'NOT_REJECTED', message);
+  }
+
+  // Editable details.
+  user.name = input.name;
+  user.mobile = input.mobile;
+
+  // Optional payment correction — never a new charge; the existing payment stands if omitted.
+  if (input.paymentUtr && input.paymentUtr !== user.registrationPaymentUtr) {
+    const dupUtr = await User.findOne({ registrationPaymentUtr: input.paymentUtr, _id: { $ne: user._id } });
+    if (dupUtr) {
+      throw AppError.conflict('This transaction reference has already been used. Please check the UTR.', 'DUPLICATE_UTR', [
+        { field: 'paymentUtr', message: 'This UTR has already been submitted.' },
+      ]);
+    }
+    user.registrationPaymentUtr = input.paymentUtr;
+  }
+  if (input.paymentAmountRupees) {
+    user.registrationPaymentAmount = Math.round(input.paymentAmountRupees * 100);
+  }
+  if (input.paymentProof) {
+    const check = validateImageDataUrl(input.paymentProof);
+    if (!check.ok) throw AppError.badRequest(check.message!, 'INVALID_PROOF', [{ field: 'paymentProof', message: check.message! }]);
+    user.registrationPaymentProof = input.paymentProof;
+  }
+  // Replace the attached documents only when the applicant re-uploads them.
+  if (input.documents?.length) {
+    user.registrationDocuments = buildRegistrationDocuments(input.documents);
+  }
+
+  // Back to the pending queue for a fresh review. No wallet/registration charge is applied.
+  user.approvalStatus = 'pending';
+  await user.save();
+
+  await notifyAdmins({
+    type: 'registration_resubmitted',
+    title: 'Registration resubmitted',
+    message: `${user.name} updated and resubmitted their registration for review.`,
+    meta: { userId: user.id, email: user.email },
+  });
+
+  return user.toJSON();
+}
+
 export async function requestRegistration(input: {
   name: string;
   email: string;
@@ -49,6 +135,7 @@ export async function requestRegistration(input: {
   paymentUtr?: string;
   paymentAmountRupees?: number;
   paymentProof?: string;
+  documents?: RegDocInput[];
 }): Promise<unknown> {
   const exists = await User.findOne({ email: input.email });
   if (exists) {
@@ -85,6 +172,7 @@ export async function requestRegistration(input: {
       registrationPaymentUtr: input.paymentUtr,
       registrationPaymentAmount: input.paymentAmountRupees ? Math.round(input.paymentAmountRupees * 100) : undefined,
       registrationPaymentProof: input.paymentProof,
+      registrationDocuments: buildRegistrationDocuments(input.documents),
     });
     await getOrCreateWallet(user.id);
     return user.toJSON();

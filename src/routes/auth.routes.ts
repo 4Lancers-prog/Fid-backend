@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/auth';
 import { authorize } from '../middleware/authorize';
 import { authLimiter } from '../middleware/rateLimiter';
 import { csrfGuard } from '../middleware/csrf';
-import { loginSchema, registerSchema, publicRegisterSchema, resetPasswordSchema, forgotPasswordSchema } from '../validators/auth.validator';
+import { loginSchema, registerSchema, publicRegisterSchema, registerResubmitSchema, resetPasswordSchema, forgotPasswordSchema } from '../validators/auth.validator';
 
 const router = Router();
 
@@ -15,6 +15,7 @@ router.post('/register', authenticate, authorize('super_admin', 'admin'), valida
 // sign in until an administrator approves it.
 router.get('/registration-qr', authController.registrationQr); // public: shown on the signup page
 router.post('/register-request', authLimiter, validate(publicRegisterSchema), authController.registerRequest);
+router.post('/register-resubmit', authLimiter, validate(registerResubmitSchema), authController.registerResubmit);
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
 // Public: complete a password reset using the token from an admin-issued link.
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), authController.resetPassword);

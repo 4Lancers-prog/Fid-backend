@@ -23,7 +23,8 @@ export const getOne = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const fee = asyncHandler(async (_req: Request, res: Response) => {
-  res.json({ success: true, data: { feePaise: fidService.FID_CARD_FEE_PAISE, feeRupees: fidService.FID_CARD_FEE_PAISE / 100 } });
+  const feePaise = await fidService.getFidFeePaise();
+  res.json({ success: true, data: { feePaise, feeRupees: feePaise / 100 } });
 });
 
 export const charge = asyncHandler(async (req: Request, res: Response) => {
