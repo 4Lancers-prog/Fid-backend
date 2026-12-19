@@ -19,6 +19,10 @@ export interface IApplicationSubmission extends Document {
   documents: ISubmissionDoc[];
   // Certificate/result file the admin uploads when processing the application.
   certificate?: { fileName?: string; mimeType?: string; data?: string; uploadedAt?: Date };
+  // Fee handling: amount charged at submit time, and whether it has been refunded (on rejection).
+  chargedPaise: number;
+  refunded: boolean;
+  refundedAt?: Date;
   status: string;
   remarks?: string;
   createdBy: Types.ObjectId;
@@ -51,6 +55,9 @@ const schema = new Schema<IApplicationSubmission>(
       data: { type: String }, // data URL
       uploadedAt: { type: Date },
     },
+    chargedPaise: { type: Number, default: 0 },
+    refunded: { type: Boolean, default: false },
+    refundedAt: { type: Date },
     status: { type: String, enum: APPLICATION_STATUSES, default: 'pending', index: true },
     remarks: { type: String, trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },

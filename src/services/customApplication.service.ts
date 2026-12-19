@@ -52,12 +52,14 @@ export async function submit(typeId: string, input: SubmitInput, actor: Actor) {
   }
 
   // Charge the operator's wallet (admins are not charged).
+  let chargedPaise = 0;
   if (!isPrivileged(actor.role) && type.chargePaise > 0) {
     await walletService.debit(actor.id, type.chargePaise, {
       reason: `${type.name} application fee`,
       reference: type.slug,
       idempotencyKey: `customapp:${type.slug}:${actor.id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
     });
+    chargedPaise = type.chargePaise;
   }
 
   const doc = await ApplicationSubmission.create({
@@ -66,6 +68,7 @@ export async function submit(typeId: string, input: SubmitInput, actor: Actor) {
     typeSlug: type.slug,
     values,
     documents: docs,
+    chargedPaise,
     status: 'pending',
     createdBy: actor.id,
   });
@@ -136,13 +139,29 @@ export async function updateStatus(
     certUploaded = true;
   }
 
+  // Refund the fee to the operator's wallet when the application is rejected or cancelled
+  // (only once, and only if a fee was actually charged).
+  let refundedPaise = 0;
+  const isRefundStatus = status === 'rejected' || status === 'cancelled';
+  if (isRefundStatus && !doc.refunded && doc.chargedPaise > 0) {
+    await walletService.credit(doc.createdBy.toString(), doc.chargedPaise, {
+      reason: `${doc.typeName} application fee refund (${status})`,
+      reference: doc.typeSlug,
+      idempotencyKey: `customapp-refund:${doc.id}`,
+    });
+    doc.refunded = true;
+    doc.refundedAt = new Date();
+    refundedPaise = doc.chargedPaise;
+  }
+
   await doc.save();
-  await audit({ actorId: actor.id, actorName: actor.name, action: 'application.status', targetType: 'ApplicationSubmission', targetId: doc.id, meta: { status, certificate: certUploaded } });
+  await audit({ actorId: actor.id, actorName: actor.name, action: 'application.status', targetType: 'ApplicationSubmission', targetId: doc.id, meta: { status, certificate: certUploaded, refundedPaise } });
   await notify({
     userId: doc.createdBy.toString(),
     type: 'application_status',
-    title: certUploaded ? 'Certificate ready' : 'Application updated',
+    title: refundedPaise > 0 ? 'Application rejected — fee refunded' : certUploaded ? 'Certificate ready' : 'Application updated',
     message: `Your ${doc.typeName} application is now "${status}".`
+      + (refundedPaise > 0 ? ` ₹${(refundedPaise / 100).toFixed(2)} has been refunded to your wallet.` : '')
       + (certUploaded ? ' The certificate is ready — open the application to download it.' : ''),
   });
   return doc.toJSON();
