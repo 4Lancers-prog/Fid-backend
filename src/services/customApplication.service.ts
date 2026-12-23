@@ -10,6 +10,26 @@ interface Actor { id: string; name: string; role: string }
 
 const isPrivileged = (role: string) => role === 'admin' || role === 'super_admin';
 
+// Statuses that count as a finished decision. Used for the 48h auto-hide and the decidedAt stamp.
+const TERMINAL_STATUSES = ['completed', 'rejected', 'cancelled'];
+const HIDE_AFTER_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Convert a submission doc (with createdBy optionally populated) to JSON that always exposes
+ * the operator who applied as operatorName/operatorPhone, while keeping createdBy as a plain id.
+ */
+function shapeSubmission(doc: { toJSON: () => Record<string, unknown> }): Record<string, unknown> {
+  const json = doc.toJSON();
+  const cb = json.createdBy as unknown;
+  if (cb && typeof cb === 'object') {
+    const op = cb as { id?: string; _id?: { toString(): string }; name?: string; mobile?: string };
+    json.operatorName = op.name;
+    json.operatorPhone = op.mobile;
+    json.createdBy = op.id ?? op._id?.toString();
+  }
+  return json;
+}
+
 interface DocInput { fieldKey?: string; label?: string; fileName: string; data: string }
 
 interface SubmitInput {
@@ -87,26 +107,39 @@ export async function list(opts: { typeSlug?: string; status?: string; page: num
   if (opts.status) filter.status = opts.status;
   if (opts.restrictToUserId) filter.createdBy = opts.restrictToUserId;
 
+  // Auto-hide decided applications 48h after the decision. They stay in the database (getOne still
+  // works), they just drop off the lists. Uses decidedAt when present, else updatedAt as a fallback.
+  const cutoff = new Date(Date.now() - HIDE_AFTER_MS);
+  filter.$expr = {
+    $or: [
+      { $not: [{ $in: ['$status', TERMINAL_STATUSES] }] },
+      { $gt: [{ $ifNull: ['$decidedAt', '$updatedAt'] }, cutoff] },
+    ],
+  };
+
   const page = Math.max(1, opts.page || 1);
   const limit = Math.min(100, Math.max(1, opts.limit || 20));
   const [items, total] = await Promise.all([
     ApplicationSubmission.find(filter)
       .select('-documents.data -certificate.data') // keep list light; full data comes from getOne
+      .populate('createdBy', 'name mobile') // show the admin which operator applied
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
     ApplicationSubmission.countDocuments(filter),
   ]);
-  return { items: items.map((d) => d.toJSON()), total, page, limit };
+  return { items: items.map(shapeSubmission), total, page, limit };
 }
 
 export async function getOne(id: string, restrictToUserId?: string) {
-  const doc = await ApplicationSubmission.findById(id);
+  const doc = await ApplicationSubmission.findById(id).populate('createdBy', 'name mobile');
   if (!doc) throw AppError.notFound('Application not found.', 'APPLICATION_NOT_FOUND');
-  if (restrictToUserId && doc.createdBy?.toString() !== restrictToUserId) {
+  const ownerId = (doc.createdBy as unknown as { id?: string; _id?: { toString(): string } });
+  const ownerIdStr = ownerId?.id ?? ownerId?._id?.toString() ?? String(doc.createdBy);
+  if (restrictToUserId && ownerIdStr !== restrictToUserId) {
     throw AppError.notFound('Application not found.', 'APPLICATION_NOT_FOUND');
   }
-  return doc.toJSON();
+  return shapeSubmission(doc);
 }
 
 interface CertInput { fileName?: string; mimeType?: string; data: string }
@@ -122,6 +155,10 @@ export async function updateStatus(
   if (!doc) throw AppError.notFound('Application not found.', 'APPLICATION_NOT_FOUND');
   doc.status = status;
   if (remarks !== undefined) doc.remarks = remarks;
+
+  // Stamp (or clear) the decision time that drives the 48h auto-hide.
+  if (TERMINAL_STATUSES.includes(status)) doc.decidedAt = new Date();
+  else doc.decidedAt = undefined;
 
   // Admin can attach (or replace) the certificate on any application, or clear it with null.
   let certUploaded = false;

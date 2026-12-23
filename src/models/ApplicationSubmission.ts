@@ -25,6 +25,8 @@ export interface IApplicationSubmission extends Document {
   refundedAt?: Date;
   status: string;
   remarks?: string;
+  // When the application reached a terminal state (completed/rejected/cancelled). Drives the 48h auto-hide.
+  decidedAt?: Date;
   createdBy: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -60,6 +62,7 @@ const schema = new Schema<IApplicationSubmission>(
     refundedAt: { type: Date },
     status: { type: String, enum: APPLICATION_STATUSES, default: 'pending', index: true },
     remarks: { type: String, trim: true },
+    decidedAt: { type: Date },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   },
   { timestamps: true },
