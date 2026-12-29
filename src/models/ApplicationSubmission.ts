@@ -25,6 +25,8 @@ export interface IApplicationSubmission extends Document {
   refundedAt?: Date;
   status: string;
   remarks?: string;
+  // Non-refundable fee (paise) kept if this application is rejected/cancelled. Snapshot from the type at submit.
+  rejectionFeePaise: number;
   // When the application reached a terminal state (completed/rejected/cancelled). Drives the 48h auto-hide.
   decidedAt?: Date;
   createdBy: Types.ObjectId;
@@ -58,6 +60,7 @@ const schema = new Schema<IApplicationSubmission>(
       uploadedAt: { type: Date },
     },
     chargedPaise: { type: Number, default: 0 },
+    rejectionFeePaise: { type: Number, default: 0 },
     refunded: { type: Boolean, default: false },
     refundedAt: { type: Date },
     status: { type: String, enum: APPLICATION_STATUSES, default: 'pending', index: true },
