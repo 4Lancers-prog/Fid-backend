@@ -18,6 +18,7 @@ export const createTypeSchema = z.object({
   fields: z.array(fieldSchema).min(1, 'Add at least one field.'),
   requiredDocuments: z.array(z.string().trim()).optional(),
   chargeRupees: z.number().min(0).optional(),
+  rejectionFeeRupees: z.number().min(0).optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -28,6 +29,7 @@ export const updateTypeSchema = z.object({
   fields: z.array(fieldSchema).min(1).optional(),
   requiredDocuments: z.array(z.string().trim()).optional(),
   chargeRupees: z.number().min(0).optional(),
+  rejectionFeeRupees: z.number().min(0).optional(),
   enabled: z.boolean().optional(),
 });
 
