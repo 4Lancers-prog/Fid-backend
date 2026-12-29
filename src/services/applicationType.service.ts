@@ -20,6 +20,7 @@ interface TypeInput {
   fields: FieldInput[];
   requiredDocuments?: string[];
   chargeRupees?: number;
+  rejectionFeeRupees?: number;
   enabled?: boolean;
 }
 
@@ -72,6 +73,7 @@ export async function createType(input: TypeInput, actor: Actor) {
     fields: normaliseFields(input.fields),
     requiredDocuments: (input.requiredDocuments ?? []).filter(Boolean),
     chargePaise: Math.max(0, Math.round((input.chargeRupees ?? 0) * 100)),
+    rejectionFeePaise: Math.max(0, Math.round((input.rejectionFeeRupees ?? 0) * 100)),
     enabled: input.enabled !== false,
     createdBy: actor.id,
   });
@@ -88,6 +90,7 @@ export async function updateType(id: string, input: Partial<TypeInput>, actor: A
   if (input.fields !== undefined) doc.fields = normaliseFields(input.fields) as IApplicationType['fields'];
   if (input.requiredDocuments !== undefined) doc.requiredDocuments = input.requiredDocuments.filter(Boolean);
   if (input.chargeRupees !== undefined) doc.chargePaise = Math.max(0, Math.round(input.chargeRupees * 100));
+  if (input.rejectionFeeRupees !== undefined) doc.rejectionFeePaise = Math.max(0, Math.round(input.rejectionFeeRupees * 100));
   if (input.enabled !== undefined) doc.enabled = input.enabled;
   await doc.save();
   await audit({ actorId: actor.id, actorName: actor.name, action: 'application_type.update', targetType: 'ApplicationType', targetId: doc.id });
