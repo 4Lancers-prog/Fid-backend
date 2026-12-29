@@ -89,6 +89,7 @@ export async function submit(typeId: string, input: SubmitInput, actor: Actor) {
     values,
     documents: docs,
     chargedPaise,
+    rejectionFeePaise: type.rejectionFeePaise ?? 0, // snapshot: non-refundable on rejection
     status: 'pending',
     createdBy: actor.id,
   });
@@ -179,16 +180,29 @@ export async function updateStatus(
   // Refund the fee to the operator's wallet when the application is rejected or cancelled
   // (only once, and only if a fee was actually charged).
   let refundedPaise = 0;
+  let feeKeptPaise = 0;
   const isRefundStatus = status === 'rejected' || status === 'cancelled';
   if (isRefundStatus && !doc.refunded && doc.chargedPaise > 0) {
-    await walletService.credit(doc.createdBy.toString(), doc.chargedPaise, {
-      reason: `${doc.typeName} application fee refund (${status})`,
-      reference: doc.typeSlug,
-      idempotencyKey: `customapp-refund:${doc.id}`,
-    });
+    // Keep the service's non-refundable fee (set per service by the admin) and refund the rest.
+    // Use the fee snapshotted at submit; if none (older applications), fall back to the service's current fee.
+    let feeBasis = doc.rejectionFeePaise ?? 0;
+    if (feeBasis <= 0) {
+      const liveType = await ApplicationType.findOne({ slug: doc.typeSlug });
+      feeBasis = liveType?.rejectionFeePaise ?? 0;
+    }
+    feeKeptPaise = Math.min(Math.max(0, feeBasis), doc.chargedPaise);
+    refundedPaise = doc.chargedPaise - feeKeptPaise;
+    if (refundedPaise > 0) {
+      await walletService.credit(doc.createdBy.toString(), refundedPaise, {
+        reason: feeKeptPaise > 0
+          ? `${doc.typeName} partial refund (${status}, ₹${(feeKeptPaise / 100).toFixed(2)} fee retained)`
+          : `${doc.typeName} application fee refund (${status})`,
+        reference: doc.typeSlug,
+        idempotencyKey: `customapp-refund:${doc.id}`,
+      });
+    }
     doc.refunded = true;
     doc.refundedAt = new Date();
-    refundedPaise = doc.chargedPaise;
   }
 
   await doc.save();
@@ -199,6 +213,7 @@ export async function updateStatus(
     title: refundedPaise > 0 ? 'Application rejected — fee refunded' : certUploaded ? 'Certificate ready' : 'Application updated',
     message: `Your ${doc.typeName} application is now "${status}".`
       + (refundedPaise > 0 ? ` ₹${(refundedPaise / 100).toFixed(2)} has been refunded to your wallet.` : '')
+      + (feeKeptPaise > 0 ? ` A ₹${(feeKeptPaise / 100).toFixed(2)} processing fee was retained.` : '')
       + (certUploaded ? ' The certificate is ready — open the application to download it.' : ''),
   });
   return doc.toJSON();
