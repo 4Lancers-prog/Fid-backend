@@ -5,7 +5,8 @@ import { AppError } from '../utils/AppError';
 import { validateImageDataUrl } from '../utils/file';
 import * as walletService from './wallet.service';
 import { audit } from '../utils/audit';
-import { notify } from './notification.service';
+import { notify, notifyAdmins } from './notification.service';
+import { User } from '../models/User';
 
 // ---- Admin QR / payment settings (singleton) ----
 
@@ -86,6 +87,13 @@ export async function createManualPayment(
   try {
     const payment = await ManualPayment.create({ user: userId, amount, utr: input.utr, proof: input.proof });
     // IMPORTANT: no wallet credit happens here. Credit occurs only on admin approval.
+    const requester = await User.findById(userId).select('name').lean();
+    await notifyAdmins({
+      type: 'recharge_new',
+      title: 'New recharge request',
+      message: `${requester?.name ?? 'An operator'} requested a ₹${(amount / 100).toFixed(2)} wallet recharge (UTR ${input.utr}). Awaiting approval.`,
+      meta: { paymentId: payment.id, userId },
+    });
     return serialize(payment);
   } catch (err) {
     if (typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000) {
