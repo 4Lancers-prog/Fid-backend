@@ -1,6 +1,7 @@
 import { Notification, INotification } from '../models/Notification';
 import { User } from '../models/User';
 import { logger } from '../utils/logger';
+import { sendTelegramToAdmins } from './telegram.service';
 
 interface NotifyInput {
   userId: string;
@@ -37,6 +38,8 @@ export async function notifyAdmins(input: { type: string; title: string; message
   } catch (err) {
     logger.error('Failed to notify admins', err);
   }
+  // Also push the same alert to Telegram (no-op if not configured; has its own error handling).
+  await sendTelegramToAdmins(input.title, input.message);
 }
 
 export async function listForUser(userId: string, page = 1, limit = 20) {
