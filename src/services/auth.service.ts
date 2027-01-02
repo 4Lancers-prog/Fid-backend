@@ -175,6 +175,12 @@ export async function requestRegistration(input: {
       registrationDocuments: buildRegistrationDocuments(input.documents),
     });
     await getOrCreateWallet(user.id);
+    await notifyAdmins({
+      type: 'registration_new',
+      title: 'New registration request',
+      message: `${user.name} (${user.mobile || user.email}) requested an operator account. Open Users & Roles to review and approve.`,
+      meta: { userId: user.id, email: user.email },
+    });
     return user.toJSON();
   } catch (err) {
     if (typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000) {
