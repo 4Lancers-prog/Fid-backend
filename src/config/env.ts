@@ -65,6 +65,16 @@ export const env = {
     email: process.env.SEED_ADMIN_EMAIL ?? 'admin@farmerportal.local',
     password: process.env.SEED_ADMIN_PASSWORD ?? 'Admin@12345',
   },
+  // Optional Telegram bot that pings admins on new applications, recharges, etc.
+  // Leave TELEGRAM_BOT_TOKEN blank to disable. TELEGRAM_ADMIN_CHAT_IDS is a comma-separated
+  // list of chat IDs (a person's chat ID or a group/channel ID) to notify.
+  telegram: {
+    botToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
+    chatIds: (process.env.TELEGRAM_ADMIN_CHAT_IDS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  },
 };
 
 if (isProd && env.useMemoryDb) {
